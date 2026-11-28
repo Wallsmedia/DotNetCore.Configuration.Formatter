@@ -1,7 +1,7 @@
 //   \\      /\  /\\
 //  o \\ \  //\\// \\
 //  |  \//\//       \\
-// Copyright (c) i-Wallsmedia 2023. All rights reserved.
+// Copyright (c) i-Wallsmedia 2023-2026. All rights reserved.
 
 // Licensed to the .NET Foundation under one or more agreements.
 // See the LICENSE file in the project root for more information.
@@ -14,11 +14,11 @@ namespace DotNetCore.Configuration.Formatter.Test
 {
     public class FormatStringUnitTest
     {
-        readonly Dictionary<string, string> keyValuesTest;
+        readonly IConfiguration configuration;
 
         public FormatStringUnitTest()
         {
-            keyValuesTest = new Dictionary<string, string>
+            var keyValuesTest = new Dictionary<string, string>
             {
                 ["Key1"] = "Value1",
                 ["Key2"] = "Value2",
@@ -26,6 +26,7 @@ namespace DotNetCore.Configuration.Formatter.Test
                 ["Key4"] = "Value4",
                 ["super-Value1-Value4"] = "SuperReplace"
             };
+            configuration = new ConfigurationBuilder().AddInMemoryCollection(keyValuesTest).Build();
         }
 
         [Theory()]
@@ -63,7 +64,7 @@ namespace DotNetCore.Configuration.Formatter.Test
             // Arrange 
 
             // Act
-            var result = source.FormatString(keyValuesTest);
+            var result = source.FormatString(configuration);
 
             // Assert
 
@@ -89,7 +90,7 @@ namespace DotNetCore.Configuration.Formatter.Test
             // Arrange 
 
             // Act
-            var result = source.FormatString(keyValuesTest);
+            var result = source.FormatString(configuration);
 
             // Assert
 

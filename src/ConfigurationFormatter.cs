@@ -1,7 +1,7 @@
 ﻿//   \\      /\  /\\
 //  o \\ \  //\\// \\
 //  |  \//\//       \\
-// Copyright (c) i-Wallsmedia 2023. All rights reserved.
+// Copyright (c) i-Wallsmedia 2023-2026. All rights reserved.
 
 // Licensed to the .NET Foundation under one or more agreements.
 // See the LICENSE file in the project root for more information.
@@ -21,24 +21,14 @@ public class ConfigurationFormatter : IConfiguration
     private readonly IConfiguration _configuration;
 
     /// <summary>
-    /// Gets or sets the set of configuration hash keys used by the formatter.
+    /// Gets or sets the cached set of all configuration keys used by the formatter.
     /// </summary>
     public HashSet<string> ConfigurationHashKeys { get; set; }
 
     /// <summary>
-    /// Gets and sets the list of sections that used by a configuration formatter.
-    /// </summary>
-    public List<string> SectionList { get; set; }
-
-    /// <summary>
-    /// Gets and sets the key to new key mapping that used by a configuration formatter.
-    /// </summary>
-    public Dictionary<string, string> KeyValues { get; set; }
-
-    /// <summary>
     /// Initializes a new instance.
     /// </summary>
-    /// <param name="configuration">The configuration section to wrap with a formatter.</param>
+    /// <param name="configuration">The configuration to wrap with a formatter.</param>
     public ConfigurationFormatter(IConfiguration configuration)
     {
         _configuration = configuration;
@@ -52,7 +42,7 @@ public class ConfigurationFormatter : IConfiguration
     /// <returns>The configuration value.</returns>
     public string this[string key]
     {
-        get => _configuration.FormatKeyValue(key, SectionList, KeyValues, this);
+        get => _configuration.FormatKeyValue(key, this);
         set => _configuration[key] = value;
     }
 
@@ -63,7 +53,7 @@ public class ConfigurationFormatter : IConfiguration
     /// <returns>The configuration sub-sections.</returns>
     public IEnumerable<IConfigurationSection> GetChildren()
     {
-        return _configuration.GetChildren().Select(s => s.ApplyConfigurationFormatter(_configuration, this, SectionList, KeyValues));
+        return _configuration.GetChildren().Select(s => s.ApplyConfigurationFormatter(_configuration, this));
     }
 
     /// <summary>
@@ -88,6 +78,6 @@ public class ConfigurationFormatter : IConfiguration
     /// </remarks>
     public IConfigurationSection GetSection(string key)
     {
-        return _configuration.GetSection(key).ApplyConfigurationFormatter(_configuration, this, SectionList, KeyValues);
+        return _configuration.GetSection(key).ApplyConfigurationFormatter(_configuration, this);
     }
 }

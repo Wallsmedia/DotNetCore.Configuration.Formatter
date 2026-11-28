@@ -13,6 +13,13 @@ It allows to application configuration values to be resloved (renderd) with usin
 - Nuget package [DotNetCore.Configuration.Formatter](https://www.nuget.org/packages/DotNetCore.Configuration.Formatter/)
 
 
+# Version: 11.0.x
+**Breaking changes**
+- Removed the **SectionList** and **KeyValues** properties from **ConfigurationFormatter** and **ConfigurationSectionFormatter**.
+- **ApplyConfigurationFormatter**, **FormatKeyValue** and **FormatValue** no longer accept the **sectionSearchList** and **keyValueMap** parameters; keys are resolved from the configuration only.
+- **FormatString** now formats a string with an **IConfiguration** instead of a key value map.
+- Removed the obsolete **UseFormater** and **UseSectionFormater** methods; use **ApplyConfigurationFormatter** instead.
+
 # Version: 10.0.x
 **.Net Core App support**
 - Supports: **net 10.0**, **netstandard2.0**

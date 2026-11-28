@@ -1,7 +1,7 @@
 ﻿//   \\      /\  /\\
 //  o \\ \  //\\// \\
 //  |  \//\//       \\
-// Copyright (c) i-Wallsmedia 2023. All rights reserved.
+// Copyright (c) i-Wallsmedia 2023-2026. All rights reserved.
 
 // Licensed to the .NET Foundation under one or more agreements.
 // See the LICENSE file in the project root for more information.
@@ -23,28 +23,19 @@ public class ConfigurationSectionFormatter : IConfigurationSection
     /// <summary>
     /// Gets the configuration root associated with this section.
     /// </summary>
-    
     public IConfiguration Root { get; }
+
     /// <summary>
     /// Gets the <see cref="ConfigurationFormatter"/> associated with this section.
     /// </summary>
     public ConfigurationFormatter ConfigurationFormatter { get; }
 
     /// <summary>
-    /// Gets and sets the list of sections that used by a configuration formatter.
-    /// </summary>
-    public List<string> SectionList { get; set; }
-
-    /// <summary>
-    /// Gets and sets the key to new key mapping that used by a configuration formatter.
-    /// </summary>
-    public Dictionary<string, string> KeyValues { get; set; }
-
-    /// <summary>
     /// Initializes a new instance.
     /// </summary>
     /// <param name="section">The configuration section to wrap with a formatter.</param>
     /// <param name="root">The configuration root.</param>
+    /// <param name="configurationFormatter">The parent configuration formatter.</param>
     public ConfigurationSectionFormatter(IConfigurationSection section, IConfiguration root, ConfigurationFormatter configurationFormatter)
     {
         _section = section;
@@ -63,7 +54,7 @@ public class ConfigurationSectionFormatter : IConfigurationSection
         get
         {
             var val = _section[key];
-            return FormatterExtensions.FormatValue(val, KeyValues, SectionList, Root, ConfigurationFormatter);
+            return FormatterExtensions.FormatValue(val, Root, ConfigurationFormatter);
         }
         set => _section[key] = value;
     }
@@ -75,7 +66,7 @@ public class ConfigurationSectionFormatter : IConfigurationSection
     /// <returns>The configuration sub-sections.</returns>
     public IEnumerable<IConfigurationSection> GetChildren()
     {
-        return _section.GetChildren().Select(s => s.ApplyConfigurationFormatter(Root, ConfigurationFormatter, SectionList, KeyValues));
+        return _section.GetChildren().Select(s => s.ApplyConfigurationFormatter(Root, ConfigurationFormatter));
     }
 
     /// <summary>
@@ -100,7 +91,7 @@ public class ConfigurationSectionFormatter : IConfigurationSection
     /// </remarks>
     public IConfigurationSection GetSection(string key)
     {
-        return _section.GetSection(key).ApplyConfigurationFormatter(Root, ConfigurationFormatter, SectionList, KeyValues);
+        return _section.GetSection(key).ApplyConfigurationFormatter(Root, ConfigurationFormatter);
     }
 
     #region IConfigurationSection
@@ -121,7 +112,7 @@ public class ConfigurationSectionFormatter : IConfigurationSection
     /// </summary>
     public string Value
     {
-        get => FormatterExtensions.FormatValue(_section.Value, KeyValues, SectionList, Root, ConfigurationFormatter);
+        get => FormatterExtensions.FormatValue(_section.Value, Root, ConfigurationFormatter);
         set => _section.Value = value;
     }
 
