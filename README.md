@@ -13,7 +13,7 @@ It allows to application configuration values to be resloved (renderd) with usin
 - Nuget package [DotNetCore.Configuration.Formatter](https://www.nuget.org/packages/DotNetCore.Configuration.Formatter/)
 
 
-# Version: 11.0.x
+# Version: 10.1.x
 **New**
 - **\{@Section\}** - section reference. A configuration value that is entirely a section reference makes the section an alias of the referenced section; see [Section references](#section-references).
 
@@ -145,20 +145,80 @@ The section reference **\{@Section}** is resolved by the configuration formatter
 
 ``` JSON
 {
+  "host_env": "dev",
+  "Domain": "example.com",
+
   "Servers": {
-    "loc": { "Host": "localhost", "Port": 5000 },
-    "dev": { "Host": "dev-host", "Port": 6000 }
+    "loc":    { "Host": "localhost", "Port": 5000 },
+    "dev":    { "Host": "dev-host",  "Port": 6000 },
+    "Common": { "Host": "{Domain}",   "Port": 443 }
   },
+
+  "ApiUrl": "https://{Servers:dev:Host}:{Servers:dev:Port}/api",
+
   "App": {
     "Primary": "{@Servers:{host_env??loc}}",
-    "Backup": "{@Servers:uat??Servers:loc}"
+    "Backup":  "{@Servers:uat??Servers:loc}",
+    "Alias":   "{@App:Primary}",
+    "Shared":  "{@Servers:Common}",
+    "Missing": "{@Servers:none}"
   }
 }
 ```
 
+The section keys are written with the **:** separator, the same as in **IConfiguration**.
+A key reference uses the key of a value, e.g. **\{Servers:dev:Host}**; a section reference uses the key of a section and starts with **@**, e.g. **\{@Servers:dev}**.
+
+| Configuration | Result |
+| --- | --- |
+| **ApiUrl** | **https://dev-host:6000/api** - the key references use the section keys. |
+| **App:Primary** | The section **Servers:dev** because **host_env** is **dev**; it is **Servers:loc** if **host_env** is not defined. |
+| **App:Backup** | The section **Servers:loc** because **Servers:uat** doesn't exist. |
+| **App:Alias** | The section **Servers:dev**; the reference to **App:Primary** is followed to the final section. |
+| **App:Shared** | The section **Servers:Common**; its **Host** is **example.com** because the values are formatted. |
+| **App:Missing** | Not resolved; the value stays **\{@Servers:none}** and the section has no children. |
+
 ``` CSharp
-    // host_env = dev: Primary is bound to Servers:dev, Backup is bound to Servers:loc.
+public class ServerSettings
+{
+    public string Host { get; set; }
+    public int Port { get; set; }
+}
+
+public class AppSettings
+{
+    public ServerSettings Primary { get; set; }
+    public ServerSettings Backup { get; set; }
+    public ServerSettings Alias { get; set; }
+    public ServerSettings Shared { get; set; }
+}
+```
+
+Bind the sections:
+
+``` CSharp
     var app = configuration.GetFormatted<AppSettings>("App");
+
+    // app.Primary.Host == "dev-host",   app.Primary.Port == 6000
+    // app.Backup.Host  == "localhost",  app.Backup.Port  == 5000
+    // app.Alias.Host   == "dev-host",   app.Alias.Port   == 6000
+    // app.Shared.Host  == "example.com", app.Shared.Port  == 443
+```
+
+Or read the sections directly through the formatter:
+
+``` CSharp
+    var formatter = configuration.ApplyConfigurationFormatter();
+
+    var primary = formatter.GetSection("App:Primary");
+    var host = primary["Host"];                       // "dev-host"
+    var port = primary.GetSection("Port").Value;      // "6000"
+    var keys = primary.GetChildren().Select(c => c.Key); // "Host", "Port"
+
+    var shared = formatter.GetSection("App:Shared");
+    var sharedHost = shared["Host"];                  // "example.com"
+
+    var apiUrl = formatter["ApiUrl"];                 // "https://dev-host:6000/api"
 ```
 
 - The referenced section is read with the formatting applied, so its values can have annotations too.

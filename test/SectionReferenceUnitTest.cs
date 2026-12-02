@@ -231,5 +231,81 @@ namespace DotNetCore.Configuration.Formatter.Test
             // Assert
             Assert.Equal("{@Key}", result);
         }
+
+        private const string ReadmeJson = @"
+{
+  ""host_env"": ""dev"",
+  ""Domain"": ""example.com"",
+
+  ""Servers"": {
+    ""loc"":    { ""Host"": ""localhost"", ""Port"": 5000 },
+    ""dev"":    { ""Host"": ""dev-host"",  ""Port"": 6000 },
+    ""Common"": { ""Host"": ""{Domain}"",   ""Port"": 443 }
+  },
+
+  ""ApiUrl"": ""https://{Servers:dev:Host}:{Servers:dev:Port}/api"",
+
+  ""App"": {
+    ""Primary"": ""{@Servers:{host_env??loc}}"",
+    ""Backup"":  ""{@Servers:uat??Servers:loc}"",
+    ""Alias"":   ""{@App:Primary}"",
+    ""Shared"":  ""{@Servers:Common}"",
+    ""Missing"": ""{@Servers:none}""
+  }
+}";
+
+        [Fact]
+        public void Readme_Example_Binds_ReferencedSections()
+        {
+            // Arrange
+            var readmeConfiguration = new ConfigurationBuilder().AddJsonStream(StreamHelpers.StringToStream(ReadmeJson)).Build();
+
+            // Act
+            var app = readmeConfiguration.GetFormatted<AppSettings>("App");
+
+            // Assert
+            Assert.Equal(("dev-host", 6000), (app.Primary.Host, app.Primary.Port));
+            Assert.Equal(("localhost", 5000), (app.Backup.Host, app.Backup.Port));
+            Assert.Equal(("dev-host", 6000), (app.Alias.Host, app.Alias.Port));
+            Assert.Equal(("example.com", 443), (app.Shared.Host, app.Shared.Port));
+            Assert.Null(app.Missing);
+        }
+
+        [Fact]
+        public void Readme_Example_ReadsSectionsThroughFormatter()
+        {
+            // Arrange
+            var readmeConfiguration = new ConfigurationBuilder().AddJsonStream(StreamHelpers.StringToStream(ReadmeJson)).Build();
+            var readmeFormatter = readmeConfiguration.ApplyConfigurationFormatter();
+
+            // Act
+            var primary = readmeFormatter.GetSection("App:Primary");
+            var shared = readmeFormatter.GetSection("App:Shared");
+            var missing = readmeFormatter.GetSection("App:Missing");
+
+            // Assert
+            Assert.Equal("https://dev-host:6000/api", readmeFormatter["ApiUrl"]);
+            Assert.Equal("dev-host", primary["Host"]);
+            Assert.Equal("6000", primary.GetSection("Port").Value);
+            Assert.Equal(new[] { "Host", "Port" }, primary.GetChildren().Select(c => c.Key));
+            Assert.Equal("example.com", shared["Host"]);
+            Assert.Equal("{@Servers:none}", missing.Value);
+            Assert.Empty(missing.GetChildren());
+        }
+
+        [Fact]
+        public void Readme_Example_WithoutHostEnv_UsesDefaultSection()
+        {
+            // Arrange
+            var json = ReadmeJson.Replace("\"host_env\": \"dev\",", string.Empty);
+            var readmeConfiguration = new ConfigurationBuilder().AddJsonStream(StreamHelpers.StringToStream(json)).Build();
+
+            // Act
+            var app = readmeConfiguration.GetFormatted<AppSettings>("App");
+
+            // Assert
+            Assert.Null(readmeConfiguration["host_env"]);
+            Assert.Equal(("localhost", 5000), (app.Primary.Host, app.Primary.Port));
+        }
     }
 }
