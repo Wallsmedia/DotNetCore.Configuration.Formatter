@@ -14,6 +14,9 @@ It allows to application configuration values to be resloved (renderd) with usin
 
 
 # Version: 11.0.x
+**New**
+- **\{@Section\}** - section reference. A configuration value that is entirely a section reference makes the section an alias of the referenced section; see [Section references](#section-references).
+
 **Breaking changes**
 - Removed the **SectionList** and **KeyValues** properties from **ConfigurationFormatter** and **ConfigurationSectionFormatter**.
 - **ApplyConfigurationFormatter**, **FormatKeyValue** and **FormatValue** no longer accept the **sectionSearchList** and **keyValueMap** parameters; keys are resolved from the configuration only.
@@ -40,6 +43,9 @@ It allows to application configuration values to be resloved (renderd) with usin
  **\{Key??\{DefaultKey}}** | If the **Key** reference will not be resolved in it will be replaced with the **DefaultKey** value.
   **\{Key??}**   | If the **Key** reference will not be resolved in it will be replaced with the **string.Empty**.
  **\{Key??null}**   | If the **Key** reference will not be resolved in it will be replaced with **null**.
+ **\{@Section}**   | The section reference. If the whole **value** is the section reference, the configuration section becomes an alias of the referenced **Section**: its **value**, keys and sub-sections are those of the referenced section.
+ **\{@Section??DefaultSection}**   | If the **Section** doesn't exist, the **DefaultSection** will be used. If neither exists, or the references are cyclic, the value is kept as it is.
+ **\{@Sections:\{Key??loc}}**   | The path of the section can have nested annotations.
   
 
 
@@ -131,6 +137,34 @@ or with **shorthand**
      builder.Services.AddSingleton(applicationConfig);
 ```
 
+
+## Section references
+
+The section reference **\{@Section}** is resolved by the configuration formatter when a configuration section is read through it
+(**ApplyConfigurationFormatter**, **GetFormatted**, **GetTypeNameFormatted**).
+
+``` JSON
+{
+  "Servers": {
+    "loc": { "Host": "localhost", "Port": 5000 },
+    "dev": { "Host": "dev-host", "Port": 6000 }
+  },
+  "App": {
+    "Primary": "{@Servers:{host_env??loc}}",
+    "Backup": "{@Servers:uat??Servers:loc}"
+  }
+}
+```
+
+``` CSharp
+    // host_env = dev: Primary is bound to Servers:dev, Backup is bound to Servers:loc.
+    var app = configuration.GetFormatted<AppSettings>("App");
+```
+
+- The referenced section is read with the formatting applied, so its values can have annotations too.
+- A reference to another reference is followed to the final section.
+- The section reference is not a key reference: a key named **@Section** is never resolved, and a section reference inside a longer value, e.g. **\{@Section}-\{Key}**, is kept as it is.
+- The sections are resolved when they are read from the section; a path such as **App:Primary:Host** requested directly from the root formatter is not resolved.
 
 ## Azure Function Support
 

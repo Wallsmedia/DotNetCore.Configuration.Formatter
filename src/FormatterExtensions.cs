@@ -231,7 +231,10 @@ public static class FormatterExtensions
 
             var expression = value.Substring(openIndex + 1, closeIndex - openIndex - 1);
             ParseExpression(expression, out var keyName, out var defaultValue, out var hasDefaultMarker);
-            var resolvedValue = KeyValue(keyName, configuration, configurationFormatter);
+
+            // A section reference {@Section} is not a key; it is resolved by the section formatter, so here it is kept as it is.
+            bool isSectionReference = expression.Length > 0 && expression[0] == SectionReferencePrefix;
+            var resolvedValue = isSectionReference ? null : KeyValue(keyName, configuration, configurationFormatter);
 
             if (resolvedValue != null && resolvedValue.IndexOf('{') >= 0)
             {
@@ -261,7 +264,7 @@ public static class FormatterExtensions
             {
                 builder.Append(resolvedValue);
             }
-            else if (hasDefaultMarker)
+            else if (hasDefaultMarker && !isSectionReference)
             {
                 if (defaultValue == "null")
                 {
@@ -273,7 +276,7 @@ public static class FormatterExtensions
                     builder.Append(defaultValue);
                 }
             }
-            else if (isDefaultValueReference)
+            else if (isDefaultValueReference && !isSectionReference)
             {
                 // The expression is a default value of an outer expression; keep it as a plain default text.
                 builder.Append('?').Append(expression).Append('?');
@@ -307,6 +310,106 @@ public static class FormatterExtensions
             }
         }
         return false;
+    }
+
+    private const char SectionReferencePrefix = '@';
+
+    // Checks that the whole value is a single section reference expression, i.e. {@Section} or {@Section??DefaultSection}.
+    private static bool IsSectionReference(string value)
+    {
+        if (value == null || value.Length < 4 || value[0] != '{' || value[1] != SectionReferencePrefix || value[value.Length - 1] != '}')
+        {
+            return false;
+        }
+
+        // The first brace has to be closed by the last one, otherwise it is e.g. {@Section}-{Key}.
+        int depth = 0;
+        for (int index = 0; index < value.Length; index++)
+        {
+            if (value[index] == '{')
+            {
+                depth++;
+            }
+            else if (value[index] == '}')
+            {
+                depth--;
+                if (depth == 0)
+                {
+                    return index == value.Length - 1;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static bool SectionExists(IConfigurationSection section)
+    {
+        return section.Value != null || section.GetChildren().Any();
+    }
+
+    // Finds the section that is referenced by {@Section??DefaultSection}; the nested expressions of the path are resolved first.
+    // Returns null if neither the section nor the default section exists.
+    private static IConfigurationSection FindReferencedSection(string reference, IConfiguration root, ConfigurationFormatter configurationFormatter)
+    {
+        var path = FormatValue(reference.Substring(2, reference.Length - 3), root, configurationFormatter);
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return null;
+        }
+
+        ParseExpression(path, out var sectionPath, out var defaultSectionPath, out var hasDefaultMarker);
+
+        var section = root.GetSection(sectionPath);
+        if (SectionExists(section))
+        {
+            return section;
+        }
+
+        if (hasDefaultMarker && !string.IsNullOrWhiteSpace(defaultSectionPath))
+        {
+            section = root.GetSection(defaultSectionPath);
+            if (SectionExists(section))
+            {
+                return section;
+            }
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Resolves the section reference <c>{@Section}</c> or <c>{@Section??DefaultSection}</c>, which is the value of the section.
+    /// A chain of references is followed to the final section.
+    /// </summary>
+    /// <param name="section">The configuration section that might have a section reference as its value.</param>
+    /// <param name="root">The configuration instance to look for the referenced sections.</param>
+    /// <param name="configurationFormatter">The configuration formatter; optional.</param>
+    /// <returns>
+    /// The referenced section, or null if the value is not a section reference, the referenced section is not found, or the references are cyclic.
+    /// </returns>
+    internal static IConfigurationSection ResolveSectionReference(IConfigurationSection section, IConfiguration root, ConfigurationFormatter configurationFormatter)
+    {
+        var value = section.Value;
+        if (!IsSectionReference(value))
+        {
+            return null;
+        }
+
+        var visitedPaths = new List<string> { section.Path };
+        while (true)
+        {
+            var target = FindReferencedSection(value, root, configurationFormatter);
+            if (target == null || visitedPaths.Exists(path => string.Equals(path, target.Path, StringComparison.OrdinalIgnoreCase)))
+            {
+                return null;
+            }
+
+            value = target.Value;
+            if (!IsSectionReference(value))
+            {
+                return target;
+            }
+            visitedPaths.Add(target.Path);
+        }
     }
 
     // Splits the expression "Key??Default" into the key name and the default value.

@@ -46,6 +46,7 @@ public class ConfigurationSectionFormatter : IConfigurationSection
     /// <summary>
     /// Gets or sets a configuration value.
     /// The configuration value will be formatted.
+    /// If the value of this section is a section reference <c>{@Section}</c>, the key is looked for in the referenced section.
     /// </summary>
     /// <param name="key">The configuration key.</param>
     /// <returns>The configuration value.</returns>
@@ -53,20 +54,34 @@ public class ConfigurationSectionFormatter : IConfigurationSection
     {
         get
         {
-            var val = _section[key];
+            var val = Source[key];
             return FormatterExtensions.FormatValue(val, Root, ConfigurationFormatter);
         }
-        set => _section[key] = value;
+        set => Source[key] = value;
+    }
+
+    // The section to read from: the referenced section if the value of this section is a section reference {@Section}; otherwise this section.
+    private IConfigurationSection Source
+    {
+        get
+        {
+            if (Root == null)
+            {
+                return _section;
+            }
+            return FormatterExtensions.ResolveSectionReference(_section, Root, ConfigurationFormatter) ?? _section;
+        }
     }
 
     /// <summary>
     /// Gets the immediate descendant configuration sub-sections.
     /// The children will be wrapped with <see cref="ConfigurationSectionFormatter"></see>
+    /// If the value of this section is a section reference <c>{@Section}</c>, the children of the referenced section are returned.
     /// </summary>
     /// <returns>The configuration sub-sections.</returns>
     public IEnumerable<IConfigurationSection> GetChildren()
     {
-        return _section.GetChildren().Select(s => s.ApplyConfigurationFormatter(Root, ConfigurationFormatter));
+        return Source.GetChildren().Select(s => s.ApplyConfigurationFormatter(Root, ConfigurationFormatter));
     }
 
     /// <summary>
@@ -82,6 +97,7 @@ public class ConfigurationSectionFormatter : IConfigurationSection
     /// <summary>
     /// Gets a configuration sub-section with the specified key.
     /// The section will be wrapped with <see cref="ConfigurationSectionFormatter"></see>
+    /// If the value of this section is a section reference <c>{@Section}</c>, the sub-section of the referenced section is returned.
     /// </summary>
     /// <param name="key">The key of the configuration section.</param>
     /// <returns>The <see cref="IConfigurationSection"/>.</returns>
@@ -91,7 +107,7 @@ public class ConfigurationSectionFormatter : IConfigurationSection
     /// </remarks>
     public IConfigurationSection GetSection(string key)
     {
-        return _section.GetSection(key).ApplyConfigurationFormatter(Root, ConfigurationFormatter);
+        return Source.GetSection(key).ApplyConfigurationFormatter(Root, ConfigurationFormatter);
     }
 
     #region IConfigurationSection
@@ -109,10 +125,11 @@ public class ConfigurationSectionFormatter : IConfigurationSection
     /// <summary>
     /// Gets or sets the section value.
     /// The Configuration formatter of root section will be applied while it gets value. 
+    /// If the value of this section is a section reference <c>{@Section}</c>, the value of the referenced section is returned.
     /// </summary>
     public string Value
     {
-        get => FormatterExtensions.FormatValue(_section.Value, Root, ConfigurationFormatter);
+        get => FormatterExtensions.FormatValue(Source.Value, Root, ConfigurationFormatter);
         set => _section.Value = value;
     }
 
