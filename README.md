@@ -13,7 +13,7 @@ It allows to application configuration values to be resloved (renderd) with usin
 - Nuget package [DotNetCore.Configuration.Formatter](https://www.nuget.org/packages/DotNetCore.Configuration.Formatter/)
 
 
-# Version: 10.1.x
+# Version: 11.0.10x
 **New**
 - **\{@Section\}** - section reference. A configuration value that is entirely a section reference makes the section an alias of the referenced section; see [Section references](#section-references).
 
